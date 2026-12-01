@@ -10,12 +10,12 @@
 
 ```mermaid
 flowchart LR
-    U[用户入口<br/>grill-with-docs<br/>to-spec / to-tickets] --> E[按需工程能力<br/>implement / implement-spec<br/>code-review]
+    U[用户入口<br/>grill-with-docs<br/>to-spec / to-tickets] --> E[按需工程能力<br/>implement / implement-spec<br/>code-review / interrogate]
     E --> S[辅助能力<br/>productivity / eli]
 ```
 
 - **用户入口**：从问题澄清、spec 到 tickets，形成可执行的任务上下文。
-- **按需工程能力**：根据当前产物选择实现、复杂 ticket 实现或 code review。
+- **按需工程能力**：根据当前产物选择实现、复杂 ticket 实现、code review 或对抗式行为验证。
 - **辅助能力**：提供上下文、沟通、文档与本地 HTML 解释能力。
 
 以上是能力分层，不是自动调用链；每一步都由用户或 agent 根据当前产物决定是否继续。
@@ -41,6 +41,20 @@ grill-with-docs → to-spec → to-tickets → implement → code-review
 ```
 
 复杂 ticket 可将 `implement` 替换为 `implement-spec`。这两条路径都需要显式选择，不会自动触发下一个 skill。
+
+### 推荐审查流程
+
+```mermaid
+flowchart LR
+    A[实现完成] --> B[code-review<br/>检查规范、spec、设计和维护性]
+    B --> C[修复 code-review findings]
+    C --> D{是否为关键行为、<br/>复杂状态或高风险变更？}
+    D -->|否| E[完成审查]
+    D -->|是，手动调用| F[interrogate<br/>运行 adversaries 和 repro]
+    F --> G[只保留独立复现的行为问题]
+```
+
+先运行 `code-review` 并处理其 findings，再决定是否手动运行 `interrogate`。普通、低风险改动通常只需要 `code-review`；关键逻辑、复杂状态、高风险变更或合并前需要更强行为证据时，再运行 `interrogate`。两者保持独立，`code-review` 不会自动调用 `interrogate`。
 
 ### 场景导航
 
