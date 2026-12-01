@@ -160,7 +160,9 @@ def install_skill_bucket(source_dir: Path, target_dir: Path) -> bool:
             ):
                 continue
             target_item = target_dir / source_item.name
-            if target_item.exists():
+            if target_item.is_symlink():
+                target_item.unlink()
+            elif target_item.exists():
                 if target_item.is_dir():
                     shutil.rmtree(target_item)
                 else:
@@ -189,7 +191,9 @@ def uninstall_skill_bucket(source_dir: Path, target_dir: Path) -> bool:
             ):
                 continue
             target_item = target_dir / source_item.name
-            if target_item.is_dir() and not target_item.is_symlink():
+            if target_item.is_symlink():
+                target_item.unlink()
+            elif target_item.is_dir():
                 shutil.rmtree(target_item)
             elif target_item.exists():
                 target_item.unlink()

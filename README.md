@@ -19,7 +19,7 @@ flowchart LR
 - **辅助能力**：提供上下文、沟通、文档与本地 HTML 解释能力。
 
 以上是能力分层，不是自动调用链；每一步都由用户或 agent 根据当前产物决定是否继续。
-当前 source tree 按来源组织，安装时统一扁平复制到 `.claude/skills/<skill-name>/`：
+当前 source tree 按来源组织；Claude Code installer 扁平复制到 `.claude/skills/<skill-name>/`，OMP installer 直接复制到原生 `.omp/skills/<skill-name>/`：
 
 - `skills/matt/engineering`：Matt engineering skills。
 - `skills/matt/productivity`：Matt productivity skills。
@@ -98,20 +98,29 @@ flowchart TD
 
 ### 1. 安装 skills
 
-在本仓库目录执行以下 Makefile target：
+OMP 是主力 runtime 时，直接安装到 OMP 原生目录，不需要从 `.claude/skills/` 建立软链接：
 
 ```bash
-# 当前项目
+# 当前项目：./.omp/skills/
+make omp-local-install
+
+# 指定项目：<project-dir>/.omp/skills/
+make omp-local-install project-dir=/path/to/project
+
+# 全局：$(omp config path)/skills/
+make omp-global-install
+# 指定 profile：OMP_PROFILE=work make omp-global-install
+```
+
+现有 Claude Code 安装流程保持不变：
+
+```bash
 make local-install
-
-# 指定项目
 make local-install project-dir=/path/to/project
-
-# 全局安装
 make global-install
 ```
 
-这些命令会安装当前支持的 skill 分组。`project-dir` 是 Make 变量，不要把它作为位置参数传入。
+两组命令读取相同的 source buckets，但分别维护各自 runtime 的目标目录。OMP global target 由 `omp config path` 解析，因此遵循 `OMP_PROFILE` 与 `PI_CODING_AGENT_DIR`。`project-dir` 是 Make 变量，不要把它作为位置参数传入。已打开的 OMP session 在安装后运行 `/reload-plugins`。
 
 ### 2. 每个项目只需 setup 一次
 
