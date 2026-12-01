@@ -1,0 +1,5 @@
+interface:
+  display_name: "Redesign From First Principles"
+  short_description: "Integrate requirements into a coherent design"
+policy:
+  allow_implicit_invocation: false

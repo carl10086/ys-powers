@@ -60,7 +60,8 @@
     "debugging-and-error-recovery": "removed",
     "documentation-and-adrs": "removed",
     "ci-cd-and-automation": "removed",
-    "api-and-interface-design": "removed"
+    "api-and-interface-design": "removed",
+    "deep-review": "removed"
   },
   "references": {
     "performance-checklist.md": "removed",

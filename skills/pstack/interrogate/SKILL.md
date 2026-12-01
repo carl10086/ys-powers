@@ -1,6 +1,6 @@
 ---
 name: interrogate
-description: "Run an adversarial review that keeps only behavioral failures proven by rerunnable commands."
+description: "Use for \"interrogate\", \"adversarial review\", \"multi-model review\", \"challenge this\", \"stress test this code\", \"find blind spots\", or \"tear this apart\". Adversaries try to break a change or design, and only findings proven by a run survive."
 disable-model-invocation: true
 ---
 
@@ -8,28 +8,28 @@ disable-model-invocation: true
 
 Adversaries try to break a change or a design. A finding survives only when a run proves it. Report the findings. Do not apply fixes.
 
+Before framing the run, read `skill://in-your-own-words` and `skill://arena` by their exact installed names.
+
 ## Frame
 
-The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree.
-
-Restate the intent in your own words from the user's message, the commits, and the PR description. Ask the user when the intent is unclear. The intent is the standard every finding must break.
+The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. Apply `skill://in-your-own-words` to state the intent from the user's message, the commits, and the PR description. Ask the user when the intent is unclear.
 
 ## Fan out
 
-Spawn two or three `generalPurpose` adversaries in one batch. Prefer different model families when the runtime supports them; otherwise use the available models. Each adversary gets an isolated git worktree containing the same committed and uncommitted scope. If worktrees are unavailable, use separate temporary copies. Stop and report the isolation failure when fewer than two adversaries can run without sharing writable state.
+Run Phase A steps 3 and 4 and Phase B of `skill://arena`, with three changes. The runners are three adversaries by default and never fewer than two. Copy the scope's uncommitted changes into each worktree or disposable copy. Spawn every adversary as a fresh OMP agent with `agent: "task"`. In place of the Arena task and rationale, give every adversary the same scope, intent, and this brief:
 
-Give every adversary the same scope, intent, and brief:
+> Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own workspace. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
-> Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your isolated workspace. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That excludes style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
-
-If an adversary produces no output, continue with the others and record the dropout.
+Omit model selection so every adversary inherits the current OMP policy.
 
 ## Verify
 
-Rerun every reported command against the same scope. Keep a finding only when the rerun shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause. Never accept an adversary's self-report as proof.
+Verify each finding per Arena Phase F by rerunning its command from the same frozen scope, outside every adversary workspace. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+
+Skip Arena Phases C, D, and E. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list. Clean up the adversary and verification workspaces after rerunning the findings.
 
 ## Output
 
 - **Intent**: the restatement.
 - **Findings**: for each verified finding, the command, its output, how it breaks the intent, and the adversaries that found it. Say "no verified findings" when none survive.
-- **Dropped**: for each adversary, the count of dropped findings and why, plus any dropout or runtime degradation.
+- **Dropped**: for each adversary, the count of dropped findings and why.

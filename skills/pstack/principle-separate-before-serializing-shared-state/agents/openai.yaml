@@ -1,0 +1,5 @@
+interface:
+  display_name: "Separate Shared State"
+  short_description: "Isolate concurrent writable state"
+policy:
+  allow_implicit_invocation: false
