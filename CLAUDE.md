@@ -39,14 +39,20 @@ skills/local/
 ## 安装
 
 ```bash
+# OMP native
+make omp-local-install
+make omp-local-install project-dir=/path/to/project
+make omp-global-install
+
+# Claude Code compatibility
 make local-install
 make local-install project-dir=/path/to/project
 make global-install
 ```
 
-安装器读取当前四个 source bucket，并扁平安装到 `.claude/skills/<skill-name>/`；不自动安装或创建 `AGENTS.md`、`CLAUDE.md`、`docs/agents/` 或 `rules/`。这些项目级文件由 `setup-matt-pocock-skills` 在目标项目内按选择生成。
+安装器读取当前四个 source bucket，并按 runtime 扁平安装：OMP project scope 使用 `.omp/skills/<skill-name>/`，global scope 使用 `$(omp config path)/skills/<skill-name>/`；Claude Code 使用 `.claude/skills/<skill-name>/`。两套 Prompt source 保持统一，不通过软链接桥接 runtime。安装器不自动安装或创建 `AGENTS.md`、`CLAUDE.md`、`docs/agents/` 或 `rules/`；这些项目级文件由 `setup-matt-pocock-skills` 在目标项目内按选择生成。
 
-`make global-install` 会更新 `~/.claude/`，并清理安装器登记的旧版 `commands/`、`agents/`、`references/`、`hooks/`、`rules/` 目标。涉及用户全局环境时，先确认目标范围。
+`make global-install` 继续更新 `~/.claude/` 并清理已登记的 Claude Code 旧目标；`make omp-global-install` 通过 `omp config path` 更新 active OMP profile，遵循 `OMP_PROFILE` 与 `PI_CODING_AGENT_DIR`。涉及用户全局环境时，先确认目标范围。
 
 ## 核心 workflow
 

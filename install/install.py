@@ -131,16 +131,23 @@ def _validate_skill_sources(project_root: Path) -> bool:
 
 
 
-def do_install(project_root: Path, target_dir: Path, scope: str) -> bool:
-    """验证全部来源后安装，并清理已登记的旧版能力。"""
+def do_install(
+    project_root: Path,
+    target_dir: Path,
+    scope: str,
+    *,
+    cleanup_legacy: bool = True,
+) -> bool:
+    """验证全部来源后安装，并按 runtime policy 清理旧版能力。"""
     if not _validate_skill_sources(project_root):
         return False
 
-    cleanup_stale_files(project_root, "skills", target_dir / "skills")
-    if scope == "global":
-        for source_name, target_name in GLOBAL_LEGACY_TARGETS.items():
-            if source_name != "skills":
-                cleanup_stale_files(project_root, source_name, target_dir / target_name)
+    if cleanup_legacy:
+        cleanup_stale_files(project_root, "skills", target_dir / "skills")
+        if scope == "global":
+            for source_name, target_name in GLOBAL_LEGACY_TARGETS.items():
+                if source_name != "skills":
+                    cleanup_stale_files(project_root, source_name, target_dir / target_name)
 
     all_ok = True
     for source_name, (target_name, strategy) in DIRECTORIES.items():
@@ -150,9 +157,17 @@ def do_install(project_root: Path, target_dir: Path, scope: str) -> bool:
     return all_ok
 
 
-def do_uninstall(project_root: Path, target_dir: Path, scope: str) -> bool:
-    """卸载 active skills，并清理已登记的旧版 skill 目录。"""
-    cleanup_stale_files(project_root, "skills", target_dir / "skills")
+def do_uninstall(
+    project_root: Path,
+    target_dir: Path,
+    scope: str,
+    *,
+    cleanup_legacy: bool = True,
+) -> bool:
+    """卸载 active skills，并按 runtime policy 清理旧版 skill 目录。"""
+    _ = scope
+    if cleanup_legacy:
+        cleanup_stale_files(project_root, "skills", target_dir / "skills")
     all_ok = True
 
     for source_name, (target_name, strategy) in DIRECTORIES.items():
