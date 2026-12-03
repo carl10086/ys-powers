@@ -1,20 +1,20 @@
 ---
 name: eli
-description: Explain code, documentation, or architecture with real structures, diagrams, and Chinese pseudocode for people unfamiliar with the topic. Do not use metaphors. Manual invocation only: /eli [topic].
+description: Explain code, architecture, or documentation through diagrams for engineers new to the project.
 argument-hint: "[topic]"
 disable-model-invocation: true
 ---
 
 # eli
 
-用单个自包含 HTML 解释当前主题，面向完全不了解当前项目、代码或架构的人。使用大图、少量文字和中文伪代码，不使用比喻。
+用一个自包含 HTML，向懂技术但对当前项目毫无上下文的工程师解释这个主题。以多张大图为主，配简短文字。复杂的地方拆开画，不为简化图而省掉必要细节。不用比喻。
 
-HTML 写入系统临时目录下的 `.eli/` 子目录（macOS/Linux 使用 `$TMPDIR/.eli/`，未设置时使用 `/tmp/.eli/`），回复真实文件路径；不要只写入 `out://` artifact。
+- 代码：讲清真实的执行逻辑，包括影响结果的分支和状态变化。中文伪代码按需使用。
+- 架构：讲清系统解决什么问题、各部分负责什么、如何协作。
+- 文档：讲清核心概念、决策及其约束。
 
-架构：面向第一次接触当前项目架构的人，先说明系统解决什么问题，再用系统边界图、模块关系图、调用时序图或数据流图解释真实结构。
+主题横跨多类时，自然合讲，不必分章。
 
-代码：面向从未看过当前项目代码的人，用调用流、控制流、状态变化图和中文伪代码解释逻辑与执行顺序。
-
-文档：面向不熟悉当前项目文档的人，用图解释核心概念、逻辑、决策和约束。
+将 HTML 写入 `${TMPDIR:-/tmp}/.eli/`，回复实际文件路径。
 
 Topic: $ARGUMENTS
