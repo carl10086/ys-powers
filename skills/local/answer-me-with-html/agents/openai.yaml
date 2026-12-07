@@ -1,0 +1,5 @@
+interface:
+  display_name: "Answer me with HTML"
+  short_description: "Manually generate a visual HTML answer"
+policy:
+  allow_implicit_invocation: false
