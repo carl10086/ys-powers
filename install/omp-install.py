@@ -2,6 +2,7 @@
 """将 ys-powers skills 安装到 OMP 原生目录。"""
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -56,6 +57,40 @@ def unlink_legacy_skills_root(target_dir: Path) -> bool:
     skills_root.unlink()
     print(f"  已移除 legacy OMP skills 软链接: {skills_root}")
     return True
+
+
+OMP_SYSTEM_SOURCE = "install/omp_system.md"
+OMP_SYSTEM_TARGET = "APPEND_SYSTEM.md"
+
+
+def sync_omp_system(project_root: Path, target_dir: Path, *, remove: bool) -> bool:
+    """把 repo 维护的 omp_system 同步为 OMP 的 APPEND_SYSTEM.md。
+
+    uninstall 时只在目标内容与 repo 源文件一致时才删除，保留用户自行修改过的版本。
+    """
+    source = project_root / OMP_SYSTEM_SOURCE
+    target = target_dir / OMP_SYSTEM_TARGET
+
+    if not source.is_file():
+        print(f"✗ 缺少源文件: {OMP_SYSTEM_SOURCE}", file=sys.stderr)
+        return False
+
+    try:
+        if remove:
+            if target.is_file() and target.read_text(encoding="utf-8") == source.read_text(
+                encoding="utf-8"
+            ):
+                target.unlink()
+                print(f"  已移除 {target}")
+            return True
+
+        target_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        print(f"  已同步 {OMP_SYSTEM_SOURCE} → {target}")
+        return True
+    except OSError as error:
+        print(f"✗ 同步 {OMP_SYSTEM_TARGET} 失败: {error}", file=sys.stderr)
+        return False
 
 
 def main() -> int:
@@ -130,6 +165,13 @@ def main() -> int:
             target_dir,
             args.scope,
             cleanup_legacy=False,
+        )
+
+    if success:
+        success = sync_omp_system(
+            project_root,
+            target_dir,
+            remove=args.action == "uninstall",
         )
 
     print()
