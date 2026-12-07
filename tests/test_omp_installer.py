@@ -145,9 +145,10 @@ class OmpInstallerTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(omp_skill.is_symlink())
 
-    def test_global_install_uses_active_omp_profile_directory(self):
+    def test_global_install_uses_shared_agents_and_cleans_legacy_profile(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             temp = Path(temp_dir)
+            home = temp / "home"
             agent_dir = temp / "profiles" / "work" / "agent"
             bin_dir = temp / "bin"
             bin_dir.mkdir()
@@ -162,13 +163,27 @@ class OmpInstallerTest(unittest.TestCase):
             fake_omp.chmod(0o755)
 
             env = os.environ.copy()
+            env["HOME"] = str(home)
             env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
             rule = agent_dir / "rules" / "code.md"
             command = agent_dir / "commands" / "build.md"
+            legacy_skill = agent_dir / "skills" / "code-review" / "SKILL.md"
+            native_only = agent_dir / "skills" / "native-only" / "SKILL.md"
             rule.parent.mkdir(parents=True)
             command.parent.mkdir(parents=True)
+            legacy_skill.parent.mkdir(parents=True)
+            native_only.parent.mkdir(parents=True)
             rule.write_text("user OMP rule\n", encoding="utf-8")
             command.write_text("user OMP command\n", encoding="utf-8")
+            legacy_skill.write_text("old copy\n", encoding="utf-8")
+            native_only.write_text("keep native\n", encoding="utf-8")
+
+            shared_skills = home / ".agents" / "skills"
+            unrelated = shared_skills / "unrelated" / "SKILL.md"
+            unrelated.parent.mkdir(parents=True)
+            unrelated.write_text("keep shared\n", encoding="utf-8")
+            skill_lock = home / ".agents" / ".skill-lock.json"
+            skill_lock.write_text("{}\n", encoding="utf-8")
 
             result = subprocess.run(
                 [
@@ -187,11 +202,69 @@ class OmpInstallerTest(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            installed = agent_dir / "skills" / "code-review" / "SKILL.md"
+            installed = shared_skills / "code-review" / "SKILL.md"
             self.assertTrue(installed.is_file())
-            self.assertNotIn(".claude", str(installed))
+            self.assertFalse(legacy_skill.exists())
+            self.assertEqual(native_only.read_text(encoding="utf-8"), "keep native\n")
+            self.assertEqual(unrelated.read_text(encoding="utf-8"), "keep shared\n")
+            self.assertEqual(skill_lock.read_text(encoding="utf-8"), "{}\n")
             self.assertEqual(rule.read_text(encoding="utf-8"), "user OMP rule\n")
             self.assertEqual(command.read_text(encoding="utf-8"), "user OMP command\n")
+            self.assertTrue((agent_dir / "APPEND_SYSTEM.md").is_file())
+
+    def test_global_uninstall_removes_shared_and_legacy_skills(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            home = temp / "home"
+            agent_dir = temp / "agent"
+            bin_dir = temp / "bin"
+            bin_dir.mkdir()
+            fake_omp = bin_dir / "omp"
+            fake_omp.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "assert sys.argv[1:] == ['config', 'path']\n"
+                f"print({str(agent_dir)!r})\n",
+                encoding="utf-8",
+            )
+            fake_omp.chmod(0o755)
+
+            env = os.environ.copy()
+            env["HOME"] = str(home)
+            env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+            shared_skill = home / ".agents" / "skills" / "code-review" / "SKILL.md"
+            shared_only = home / ".agents" / "skills" / "shared-only" / "SKILL.md"
+            legacy_skill = agent_dir / "skills" / "code-review" / "SKILL.md"
+            native_only = agent_dir / "skills" / "native-only" / "SKILL.md"
+            for path, content in (
+                (shared_skill, "shared\n"),
+                (shared_only, "keep shared\n"),
+                (legacy_skill, "legacy\n"),
+                (native_only, "keep native\n"),
+            ):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            append_system = agent_dir / "APPEND_SYSTEM.md"
+            append_system.write_text(
+                (ROOT / "install" / "omp_system.md").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [sys.executable, str(INSTALLER), "uninstall", "global"],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(shared_skill.exists())
+            self.assertFalse(legacy_skill.exists())
+            self.assertEqual(shared_only.read_text(encoding="utf-8"), "keep shared\n")
+            self.assertEqual(native_only.read_text(encoding="utf-8"), "keep native\n")
+            self.assertFalse(append_system.exists())
 
     def test_make_local_targets_accept_project_paths_with_spaces(self):
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -112,7 +112,7 @@ flowchart TD
 
 ### 1. 安装 skills
 
-OMP 是主力 runtime 时，直接安装到 OMP 原生目录，不需要从 `.claude/skills/` 建立软链接：
+OMP 是主力 runtime 时，项目 skills 安装到 OMP 原生目录，全局 skills 安装到 OMP 支持的 Agents 共享目录，不需要从 `.claude/skills/` 建立软链接：
 
 ```bash
 # 当前项目：./.omp/skills/
@@ -121,9 +121,10 @@ make omp-local-install
 # 指定项目：<project-dir>/.omp/skills/
 make omp-local-install project-dir=/path/to/project
 
-# 全局：$(omp config path)/skills/
+# 全局：~/.agents/skills/（所有 OMP profiles 共享）
 make omp-global-install
-# 指定 profile：OMP_PROFILE=work make omp-global-install
+# APPEND_SYSTEM.md 和旧 skills 清理使用 work profile
+OMP_PROFILE=work make omp-global-install
 ```
 
 现有 Claude Code 安装流程保持不变：
@@ -134,7 +135,7 @@ make local-install project-dir=/path/to/project
 make global-install
 ```
 
-两组命令读取相同的 source buckets，但分别维护各自 runtime 的目标目录。OMP global target 由 `omp config path` 解析，因此遵循 `OMP_PROFILE` 与 `PI_CODING_AGENT_DIR`。`project-dir` 是 Make 变量，不要把它作为位置参数传入。已打开的 OMP session 在安装后运行 `/reload-plugins`。
+两组命令读取相同的 source buckets，但分别维护各自 runtime 的目标目录。OMP global install 或 update 成功写入 `~/.agents/skills/` 后，会清理 active profile 的旧 `skills/` 副本；`APPEND_SYSTEM.md` 仍由 `omp config path` 定位到 active profile。`project-dir` 是 Make 变量，不要把它作为位置参数传入。安装后重开 OMP session 以刷新 skills。
 
 ### 2. 每个项目只需 setup 一次
 
