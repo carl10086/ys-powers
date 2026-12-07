@@ -20,7 +20,7 @@ help:
 	@echo "  make uninstall-local   卸载本地安装"
 	@echo ""
 	@echo "OMP native targets:"
-	@echo "  make omp-global-install    安装到 active OMP profile（全局生效）"
+	@echo "  make omp-global-install    安装到 ~/.agents/skills（所有 OMP profiles 共享）"
 	@echo "  make omp-local-install     安装到当前目录 ./.omp/（当前项目）"
 	@echo "  make omp-local-install project-dir=/path/to/project"
 	@echo "  make omp-update-global / omp-update-local"
@@ -36,7 +36,7 @@ help:
 	@echo "安装策略："
 	@echo "  global: skills 复制到 ~/.claude/，并清理已登记旧能力"
 	@echo "  local:  skills 复制到 <project-dir>/.claude/，并清理已登记旧能力"
-	@echo "  OMP global: skills 复制到 active OMP agent directory 的 skills/"
+	@echo "  OMP global: skills 复制到 ~/.agents/skills/，并清理 active profile 旧副本"
 	@echo "  OMP local:  skills 复制到 <project-dir>/.omp/skills/"
 
 global-install:

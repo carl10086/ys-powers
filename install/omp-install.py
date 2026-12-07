@@ -42,12 +42,20 @@ def get_target_dir(
     target: Path | None = None,
     profile: str | None = None,
 ) -> Path:
-    """返回 OMP 的 user 或 project 配置根目录。"""
+    """返回 OMP 配置根目录。"""
     if scope == "global":
         return get_omp_agent_dir(profile)
     if target:
         return target / ".omp"
     return Path.cwd() / ".omp"
+
+
+def get_skills_target_dir(scope: str, target_dir: Path) -> Path:
+    """全局 skills 使用跨 profile 的 Agents 共享目录。"""
+    if scope == "global":
+        return Path.home() / ".agents"
+    return target_dir
+
 
 def unlink_legacy_skills_root(target_dir: Path) -> bool:
     """删除 legacy skills 根链接，但绝不进入链接目标。"""
@@ -57,6 +65,18 @@ def unlink_legacy_skills_root(target_dir: Path) -> bool:
     skills_root.unlink()
     print(f"  已移除 legacy OMP skills 软链接: {skills_root}")
     return True
+
+
+def cleanup_legacy_global_skills(project_root: Path, agent_dir: Path) -> bool:
+    """清理旧 profile 内的 ys-powers skills，保留其他用户能力。"""
+    if unlink_legacy_skills_root(agent_dir):
+        return True
+    return do_uninstall(
+        project_root,
+        agent_dir,
+        "global",
+        cleanup_legacy=False,
+    )
 
 
 OMP_SYSTEM_SOURCE = "install/omp_system.md"
@@ -103,7 +123,7 @@ def main() -> int:
     parser.add_argument(
         "scope",
         choices=["global", "local"],
-        help="global ($(omp config path)/) or local (./.omp/)",
+        help="global (~/.agents/) or local (./.omp/)",
     )
     parser.add_argument(
         "-p",
@@ -115,7 +135,7 @@ def main() -> int:
     parser.add_argument(
         "--profile",
         default=None,
-        help="OMP profile for global scope",
+        help="OMP profile for APPEND_SYSTEM.md and legacy skill cleanup",
     )
     args = parser.parse_args()
 
@@ -143,18 +163,37 @@ def main() -> int:
     except RuntimeError as error:
         print(f"✗ {error}", file=sys.stderr)
         return 1
+    skills_target_dir = get_skills_target_dir(args.scope, target_dir)
     print(f"项目根目录: {project_root}")
-    print(f"OMP 目标根目录: {target_dir}")
+    print(f"OMP 配置根目录: {target_dir}")
+    print(f"Skills 目标根目录: {skills_target_dir}")
     print()
 
     if args.action in ("install", "update"):
-        unlink_legacy_skills_root(target_dir)
+        if args.scope == "local":
+            unlink_legacy_skills_root(target_dir)
         success = do_install(
             project_root,
-            target_dir,
+            skills_target_dir,
             args.scope,
             cleanup_legacy=False,
         )
+        if success and args.scope == "global":
+            success = cleanup_legacy_global_skills(project_root, target_dir)
+    elif args.scope == "global":
+        if not (skills_target_dir / "skills").exists() and not (
+            target_dir / "skills"
+        ).exists() and not (target_dir / "skills").is_symlink():
+            print("⚠ 未检测到 ys-powers 的 OMP skills 安装痕迹", file=sys.stderr)
+            return 1
+        success = do_uninstall(
+            project_root,
+            skills_target_dir,
+            args.scope,
+            cleanup_legacy=False,
+        )
+        legacy_success = cleanup_legacy_global_skills(project_root, target_dir)
+        success = legacy_success and success
     elif unlink_legacy_skills_root(target_dir):
         success = True
     else:
@@ -177,7 +216,7 @@ def main() -> int:
     print()
     if success:
         print(f"✓ OMP 操作完成: {args.action} {args.scope}")
-        print("  在现有 OMP session 中运行 /reload-plugins 以刷新 skills。")
+        print("  重开 OMP session 以刷新 skills。")
         return 0
 
     print(f"✗ OMP 操作失败: {args.action} {args.scope}", file=sys.stderr)
