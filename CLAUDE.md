@@ -2,87 +2,42 @@
 
 `ys-powers` 是一套以 Matt Pocock skills 为基础的本地 coding workflow。
 
-## 目录
+## Skill 来源
 
-- `skills/` — 按来源组织的 active skills
-- `install/` — 本地与全局安装器
-- `docs/` — 当前配置、使用说明和历史记录
-- `refer/` — 只读的上游参考仓库
-
-当前使用的 skill source 只有：
-
-```text
-skills/matt/engineering/
-skills/matt/productivity/
-skills/pstack/
-skills/local/
-```
-
-`deprecated/`、`in-progress/`、`misc/` 不属于当前使用范围。不要为了保持旧目录形状重新加入它们。
+新增或调整 active source 时，以安装器的 [`DIRECTORIES`](install/lib/config.py) 为准；不要恢复 `deprecated/`、`in-progress/`、`misc/`。`refer/` 只作上游参考，不修改。
 
 ## 保持 Matt 的边界
 
-除下述 ownership cutover 和本地扩展外，保持 `skills/matt/` 下 Matt 原始 skill 的分包、frontmatter、Prompt、调用策略和每个 skill 的 `agents/openai.yaml`。不要在 source tree 中平铺、重命名或重新实现 Matt 的 skill。
+除已记录的例外外，保留 Matt skills 的原始分包、frontmatter、Prompt、调用策略和每个 skill 的 `agents/openai.yaml`。在 source tree 中保持原目录与命名，不平铺或重新实现。
 
 来源边界：
 
-- `skills/matt/`：只放 Matt upstream skills；同步时同时更新 `skills/matt/README.md` 的 pinned commit；
+- `skills/matt/`：只放 Matt upstream skills；
 - `skills/pstack/`：只放 Cursor pstack 的独立引入或本地改编，并保留 attribution；
 - `skills/local/`：本仓库直接维护的 skill。
 
-本地允许的差异包括安装器、local manifest、上游同步记录、中文解释文档与必要的 runtime 适配。
+本地适配限于安装器、local manifest、上游同步记录、中文解释文档与必要的 runtime 适配。OMP 与 Claude Code 共用一套 Prompt，不通过软链接桥接 runtime。
 
-当前 ownership cutover：`/teach` 归 `skills/pstack/teach/`；active source 不包含 Matt `productivity/teach/`，`ask-matt` 中对应的旧路由也已删除。Matt 原版只保留在 `refer/mattpocock-skills/`，同步时不要恢复到 active source。
-
-当前本地扩展：`skills/matt/engineering/setup-matt-pocock-skills/SKILL.md` 保留可选的中文技术文档写作规则。同步上游时保留该能力及其在 `CLAUDE.md`、`README.md` 中的说明。
-
-不要修改 `refer/` 下的上游参考内容，也不要为 OMP 和 Claude 维护两套 Prompt 流程。
+同步 Matt upstream 前，读 [`skills/matt/README.md`](skills/matt/README.md)，在同一 PR 更新 skill 文件与 pinned commit。保留两个例外：`/teach` 归 pstack，不恢复 Matt 版或 `ask-matt` 旧路由；`setup-matt-pocock-skills` 保留可选中文技术文档规则及其在本文件和 [README](README.md#2-每个项目只需-setup-一次) 中的说明。
 
 ## 本地技能维护
 
 新建或修改 skill 前，先读仓库中同类的 Matt 或其他上游 skill，核对它的 frontmatter、调用方式和工作流，再沿用适用的设计。不要为了让一个 skill 调用另一个而顺手改被调用方的描述或触发设置。
 
-跨 skill 按名称使用运行时提供的机制；OMP 用 `skill://<name>` 加载，不用同级 `SKILL.md` 路径模拟调用或注入 `$ARGUMENTS`。在 OMP 中，`disable-model-invocation: true` 隐藏模型默认发现入口，不影响用户手动调用或按名称加载；不要把它当作权限开关。其他运行时见[调用语义](docs/pstack/invocation-semantics.md)。验证实际加载，不把安装成功当成调用成功。
+跨 skill 按名称使用 runtime 的调用机制。OMP 用 `skill://<name>` 加载，不用同级 `SKILL.md` 路径模拟调用或注入 `$ARGUMENTS`。核对 `disable-model-invocation` 或适配跨 runtime 调用时，先读[调用语义](docs/pstack/invocation-semantics.md)；OMP 中该字段不是权限开关。验证实际加载，不把安装成功当成调用成功。
 
 ## 安装
 
-```bash
-# OMP native
-make omp-local-install
-make omp-local-install project-dir=/path/to/project
-make omp-global-install
+安装、更新或卸载前，查 [README 安装说明](README.md#1-安装-skills)和 [Makefile 的 `help`](Makefile#L8)。涉及用户全局环境时，先确认目标范围；涉及 OMP profile 时，查 [active profile 如何影响 append prompt 和旧副本清理](docs/omp/omp-native-install-research.md#profiles-与-append-prompt)。
 
-# Claude Code compatibility
-make local-install
-make local-install project-dir=/path/to/project
-make global-install
-```
+安装器只部署 runtime 能力；`AGENTS.md`、`CLAUDE.md`、`docs/agents/` 和 `rules/` 等项目级文件由 setup 在目标项目内按选择生成。
 
-安装器读取当前四个 source bucket，并按 runtime 扁平安装：OMP project scope 使用 `.omp/skills/<skill-name>/`，global scope 使用所有 profiles 共享的 `~/.agents/skills/<skill-name>/`；Claude Code 使用 `.claude/skills/<skill-name>/`。两套 Prompt source 保持统一，不通过软链接桥接 runtime。安装器不自动安装或创建 `AGENTS.md`、`CLAUDE.md`、`docs/agents/` 或 `rules/`；这些项目级文件由 `setup-matt-pocock-skills` 在目标项目内按选择生成。
+## Workflow
 
-`make global-install` 继续更新 `~/.claude/` 并清理已登记的 Claude Code 旧目标；`make omp-global-install` 更新 `~/.agents/skills/`，成功后清理 active profile 的旧 skills 副本。`APPEND_SYSTEM.md` 仍通过 `omp config path` 安装到 active profile，遵循 `OMP_PROFILE` 与 `PI_CODING_AGENT_DIR`。涉及用户全局环境时，先确认目标范围。
-
-## 核心 workflow
-
-```text
-grill-with-docs → to-spec → to-tickets → implement → code-review
-```
-
-复杂并行实现可以把 `implement` 换成 `implement-spec`。这只是推荐链路，不是自动流水线；每一步结束后由用户或 agent 根据产物决定是否继续调用下一个 skill。`grill-with-docs` 不会自动调用 `to-spec`。
+按当前产物选择下一个 skill，参见 [README 主流程](README.md#主流程)和[场景导航](README.md#场景导航)；这些是选择菜单，不是自动调用链。
 
 ## 项目级配置
 
-第一次在项目中使用 Matt engineering skills 时调用 `setup-matt-pocock-skills`。它按顺序处理：
+在目标项目首次使用 Matt engineering skills 前，先运行 `setup-matt-pocock-skills`；配置顺序和分支见 [setup 流程](skills/matt/engineering/setup-matt-pocock-skills/SKILL.md#process)。本仓库当前项目级配置在 [`docs/agents/`](docs/agents/)。
 
-1. 可选的中文技术文档写作规则；
-2. issue tracker；
-3. 安装了 `triage` 时的 triage labels；
-4. domain docs 布局。
-
-当前项目级配置在 `docs/agents/`。如果启用文档语言规则，新写或新修改的项目技术文档以中文为主；technical terms、domain 定义、code identifiers、file paths、commands 和配置值保留 English。历史文档不翻译、不重写。
-
-## 历史版本
-
-- `1.0.0`：旧版 ys-powers。
-- `matt-powers-baseline`：Matt workflow 切换基线。
-- `2.0.0`：Matt-first workflow 的正式 release，待当前实现和文档验证完成后创建。
+启用中文技术文档规则后，新写或修改的项目技术文档以中文为主，保留 English technical terms、domain 定义、code identifiers、file paths、commands 和配置值；不为统一语言而翻译或重写历史文档。
