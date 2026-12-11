@@ -5,6 +5,7 @@
 当前内容：
 
 - `eli/`：面向代码、文档与架构的中文解释能力。
+- `eli-pr/`：查清 PR/MR 改了哪些文件、代码，怎么改和为什么改，再交给 `eli` 生成图解页面。
 - `eli5/`：生成自包含 HTML 视觉解释的本地适配。
 - `ddd_craft/`：把领域定义、领域行为和领域约束整理成一页静态 HTML 草稿。
 - `answer-me-with-html/`：手动调用的单页 HTML 答案生成器，基于 [QingYunA/answer-me-with-html](https://github.com/QingYunA/answer-me-with-html) 的 `dd02b7a5bdb11f8a4fdcb611b20f81f85fb15697`，保留上游功能，改为仅允许用户显式调用。

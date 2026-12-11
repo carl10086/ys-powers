@@ -38,6 +38,10 @@ skills/local/
 
 不要修改 `refer/` 下的上游参考内容，也不要为 OMP 和 Claude 维护两套 Prompt 流程。
 
+## 技能组合
+
+维护本地 skill 时，按名称调用目标（如 Matt 的 [`grill-me` → `grilling`](skills/matt/productivity/grill-me/SKILL.md)）。有 Skill 工具就用工具，OMP 用 `skill://<name>` 加载；目标须允许模型调用。共享参考用普通文档链接，不用同级 `SKILL.md` 路径模拟调用或注入 `$ARGUMENTS`。验证目标能按名称加载，不把安装成功当成调用成功。运行时差异见[调用语义](docs/pstack/invocation-semantics.md)。
+
 ## 安装
 
 ```bash
