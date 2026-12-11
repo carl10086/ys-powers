@@ -1,7 +1,8 @@
 ---
 name: eli
-description: Create a self-contained visual HTML explainer for engineers new to a project. Use when a skill hands off findings for visualization or the user explicitly asks for an illustrated technical explanation.
+description: Explain code, architecture, or documentation through diagrams for engineers new to the project.
 argument-hint: "[topic]"
+disable-model-invocation: true
 ---
 
 # eli

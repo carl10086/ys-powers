@@ -24,7 +24,7 @@ class EliSkillsTest(unittest.TestCase):
 
         self.assertIn("name: eli\n", eli_metadata)
         self.assertIn("name: eli5\n", eli5_metadata)
-        self.assertNotIn("disable-model-invocation: true", eli_metadata)
+        self.assertIn("disable-model-invocation: true", eli_metadata)
         self.assertIn("disable-model-invocation: true", eli5_metadata)
         self.assertIn("Do not use metaphors", eli_metadata)
         self.assertIn("child-friendly analogies", eli5_metadata)

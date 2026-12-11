@@ -38,9 +38,11 @@ skills/local/
 
 不要修改 `refer/` 下的上游参考内容，也不要为 OMP 和 Claude 维护两套 Prompt 流程。
 
-## 技能组合
+## 本地技能维护
 
-维护本地 skill 时，按名称调用目标（如 Matt 的 [`grill-me` → `grilling`](skills/matt/productivity/grill-me/SKILL.md)）。有 Skill 工具就用工具，OMP 用 `skill://<name>` 加载；目标须允许模型调用。共享参考用普通文档链接，不用同级 `SKILL.md` 路径模拟调用或注入 `$ARGUMENTS`。验证目标能按名称加载，不把安装成功当成调用成功。运行时差异见[调用语义](docs/pstack/invocation-semantics.md)。
+新建或修改 skill 前，先读仓库中同类的 Matt 或其他上游 skill，核对它的 frontmatter、调用方式和工作流，再沿用适用的设计。不要为了让一个 skill 调用另一个而顺手改被调用方的描述或触发设置。
+
+跨 skill 按名称使用运行时提供的机制；OMP 用 `skill://<name>` 加载，不用同级 `SKILL.md` 路径模拟调用或注入 `$ARGUMENTS`。在 OMP 中，`disable-model-invocation: true` 隐藏模型默认发现入口，不影响用户手动调用或按名称加载；不要把它当作权限开关。其他运行时见[调用语义](docs/pstack/invocation-semantics.md)。验证实际加载，不把安装成功当成调用成功。
 
 ## 安装
 
