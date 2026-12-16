@@ -1,14 +1,14 @@
 ---
 name: eli5
-description: Explain topics to a five-year-old using simple language, concrete child-friendly analogies, big pictures, and few words in a self-contained HTML artifact. Manual invocation only: /eli5 [topic].
+description: 用简单的语言、具体的儿童类比、大图和少量文字，在自包含 HTML 中向完全外行解释一个主题。仅限手动调用：/eli5 [topic]。
 argument-hint: "[topic]"
 disable-model-invocation: true
 ---
 
 # eli5
 
-Explain like I'm someone who knows nothing about this topic, using a self-contained HTML artifact with big pictures and few words.
+向对这个主题一无所知的人解释，使用自包含 HTML，大图加少量文字。
 
-Write the HTML file to the system temporary directory's `.eli5/` subdirectory (`$TMPDIR/.eli5/` on macOS/Linux, or `/tmp/.eli5/` when `TMPDIR` is unset). Return the real file path; do not write only to an `out://` artifact.
+将 HTML 写入系统临时目录下的 `.eli5/` 子目录（macOS/Linux 为 `$TMPDIR/.eli5/`，`TMPDIR` 未设置时为 `/tmp/.eli5/`）。写成真实文件，并回复其实际路径。
 
 Topic: $ARGUMENTS
