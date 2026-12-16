@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eli-pr 参考模板：模块与代码变更（change-map）</title>
+<!--
+REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
+四层递进，零外部依赖，按 PR 规模裁减（小 PR 可省拓扑图）：
+  1. 变更摘要 KPI + 比例条（核心代码 vs 测试/配置分开计数）
+  2. 模块边界与依赖拓扑 SVG（红虚框删除 / 绿实框新建 / 蓝实框修改 / 灰框零改动复用 + 替代箭头 + 断连 ✕）
+  3. 可交互文件变更树（按 +/~/→/- 筛选、一键隐藏测试/配置、批量删除按目录聚合折叠）
+  4. 关键代码 Diff / 核心契约对照（精选 2–5 处决定行为或抽象边界的片段）
+-->
+<style>
+  :root{
+    --fg:#1f2430;--muted:#6b7280;--line:#d7dce3;--bg:#fff;--soft:#f6f8fa;
+    --accent:#2563eb;--accent-soft:#eff4ff;--accent-b:#93c5fd;
+    --ok:#0f7b3d;--ok-soft:#ecf8f0;--ok-b:#86efac;
+    --danger:#b42323;--danger-soft:#fff0f0;--danger-b:#fca5a5;
+    --violet:#6d3fd1;--violet-soft:#f4efff;--violet-b:#c4b5fd;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif}
+  main{max-width:1040px;margin:0 auto;padding:32px 24px 64px}
+  h2{font-size:20px;margin:32px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
+  h3{font-size:15px;margin:22px 0 8px}
+  code{font:12.5px/1.5 var(--mono);background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .meta{color:var(--muted);font-size:13px}
+
+  /* 1. KPI + 比例条 */
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--soft);margin:12px 0}
+  .kpi-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:13.5px}
+  .kpi-nums{display:flex;flex-wrap:wrap;gap:12px;font-family:var(--mono);font-weight:700}
+  .c-add{color:var(--ok)}.c-mod{color:var(--accent)}.c-ren{color:var(--violet)}.c-del{color:var(--danger)}
+  .bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#e5e7eb;gap:2px}
+  .bar-del{background:#dc2626}.bar-add{background:#16a34a}.bar-mod{background:#2563eb}.bar-ren{background:#7c3aed}
+
+  /* 2. 拓扑容器 */
+  .box{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;margin:10px 0}
+  svg{display:block;max-width:100%;height:auto;margin:0 auto}
+
+  /* 3. 文件变更树 */
+  .toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;
+    padding:9px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px 10px 0 0}
+  .filters{display:flex;flex-wrap:wrap;gap:6px}
+  .fbtn{border:1px solid var(--line);background:#fff;color:var(--fg);font:12.5px inherit;padding:3px 9px;border-radius:6px;cursor:pointer}
+  .fbtn.active{background:var(--fg);color:#fff;border-color:var(--fg)}
+  .toggles{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted)}
+  .tree{border:1px solid var(--line);border-top:none;border-radius:0 0 10px 10px;padding:8px 12px}
+  details.mod{border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow:hidden}
+  details.mod[data-kind="reused"]{border-style:dashed;background:#fafbfc}
+  details.mod>summary{list-style:none;cursor:pointer;padding:9px 12px;background:var(--soft);
+    display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-weight:600;font-size:14px}
+  details.mod>summary::-webkit-details-marker{display:none}
+  details.mod[open]>summary{border-bottom:1px solid var(--line)}
+  .pill{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--muted)}
+  .pill.core{background:var(--ok-soft);border-color:var(--ok-b);color:var(--ok)}
+  .pill.mod{background:var(--accent-soft);border-color:var(--accent-b);color:var(--accent)}
+  .files{padding:6px 12px 10px}
+  .dir{font:600 12px/1.5 var(--mono);color:var(--muted);margin:8px 0 4px;border-bottom:1px dashed #e5e7eb}
+  .frow{display:grid;grid-template-columns:26px minmax(200px,1.1fr) 1.4fr;gap:8px;align-items:baseline;
+    padding:4px 2px;border-bottom:1px solid #f1f3f5;font-size:13px}
+  .frow:last-child{border-bottom:none}
+  @media(max-width:720px){.frow{grid-template-columns:26px 1fr}}
+  .b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:19px;border-radius:4px;font:700 11.5px var(--mono)}
+  .b-add{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok-b)}
+  .b-mod{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-b)}
+  .b-ren{background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-b)}
+  .b-del{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger-b)}
+  .fp{font:12.5px/1.5 var(--mono);word-break:break-all}.fp.del{text-decoration:line-through;color:var(--muted)}
+  details.bulk{margin:6px 0;border:1px dashed var(--danger-b);border-radius:6px;background:var(--danger-soft)}
+  details.bulk>summary{list-style:none;cursor:pointer;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
+  details.bulk>summary::-webkit-details-marker{display:none}
+  .bulk-body{padding:6px 12px;border-top:1px dashed var(--danger-b);background:#fff;font:12px/1.6 var(--mono);color:var(--muted)}
+  .hidden{display:none!important}
+
+  /* 4. 关键代码 Diff */
+  .diff{border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow:hidden}
+  .diff-h{padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px}
+  pre.cd{margin:0;padding:8px 0;overflow-x:auto;font:12.5px/1.6 var(--mono)}
+  .dl{display:block;padding:0 12px;white-space:pre}
+  .dl-del{background:#ffebe9;color:#82071e}.dl-add{background:#dafbe1;color:#116329}.dl-ctx{color:#4b5563}
+</style>
+</head>
+<body>
+<main>
+<h2>2. 改了什么（示例骨架）</h2>
+
+<!-- 层 1：KPI + 比例条 -->
+<div class="kpi">
+  <div class="kpi-top">
+    <div class="kpi-nums">
+      <span>共 64 文件：</span>
+      <span class="c-del">-38</span><span class="c-add">+18</span><span class="c-mod">~6</span><span class="c-ren">→2</span>
+    </div>
+    <span class="meta">核心代码 -21 / +12 / ~4 / →2 · 测试与配置 -17 / +6 / ~2</span>
+  </div>
+  <div class="bar">
+    <div class="bar-del" style="width:59%"></div><div class="bar-add" style="width:28%"></div>
+    <div class="bar-mod" style="width:9%"></div><div class="bar-ren" style="width:4%"></div>
+  </div>
+</div>
+
+<!-- 层 2：模块边界拓扑 SVG -->
+<h3>2.1 模块拓扑与边界变化</h3>
+<div class="box">
+  <svg viewBox="0 0 960 220" role="img" aria-label="模块拓扑示例">
+    <defs>
+      <marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7b3d"/></marker>
+      <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#2563eb"/></marker>
+    </defs>
+    <rect x="20" y="45" width="160" height="120" rx="8" fill="#eff4ff" stroke="#2563eb"/>
+    <text x="100" y="85" text-anchor="middle" font-family="Menlo,monospace" font-size="12" font-weight="bold">web-app</text>
+    <text x="100" y="108" text-anchor="middle" font-size="11" fill="#2563eb">~ main.tsx / + demo/</text>
+
+    <rect x="220" y="20" width="430" height="175" rx="10" fill="#fafbfc" stroke="#d7dce3"/>
+    <rect x="238" y="38" width="170" height="65" rx="7" fill="#fff0f0" stroke="#dc2626" stroke-dasharray="5 3"/>
+    <text x="323" y="64" text-anchor="middle" font-family="Menlo,monospace" font-size="11.5" font-weight="bold" fill="#b42323">- service/dynamic/</text>
+    <text x="323" y="84" text-anchor="middle" font-size="10.5" fill="#6b7280">旧引擎（被替代）</text>
+    <rect x="238" y="116" width="170" height="62" rx="7" fill="#fff0f0" stroke="#dc2626" stroke-dasharray="5 3"/>
+    <text x="323" y="142" text-anchor="middle" font-family="Menlo,monospace" font-size="11.5" font-weight="bold" fill="#b42323">- domain/catalog/</text>
+    <text x="323" y="162" text-anchor="middle" font-size="10.5" fill="#b42323">彻底移除（无替代）</text>
+
+    <line x1="408" y1="70" x2="454" y2="70" stroke="#2563eb" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+    <text x="431" y="62" text-anchor="middle" font-size="10" fill="#2563eb">替代</text>
+
+    <rect x="460" y="38" width="172" height="140" rx="7" fill="#ecf8f0" stroke="#16a34a"/>
+    <text x="546" y="72" text-anchor="middle" font-family="Menlo,monospace" font-size="11.5" font-weight="bold" fill="#0f7b3d">+ service/stage/</text>
+    <text x="546" y="96" text-anchor="middle" font-family="Menlo,monospace" font-size="11.5" font-weight="bold" fill="#0f7b3d">+ service/room/</text>
+    <text x="546" y="122" text-anchor="middle" font-size="11" fill="#374151">薄主图 + 串行队列</text>
+
+    <rect x="705" y="34" width="230" height="66" rx="8" fill="#f3f4f6" stroke="#9ca3af"/>
+    <text x="820" y="62" text-anchor="middle" font-family="Menlo,monospace" font-size="11.5" font-weight="bold">libs/flow-core</text>
+    <text x="820" y="82" text-anchor="middle" font-size="10.5" fill="#4b5563">REUSED · 0 diff</text>
+
+    <rect x="705" y="120" width="230" height="62" rx="8" fill="#fff0f0" stroke="#dc2626" stroke-dasharray="5 3"/>
+    <text x="820" y="146" text-anchor="middle" font-family="Menlo,monospace" font-size="11.5" font-weight="bold" fill="#b42323">MongoDB</text>
+    <text x="820" y="166" text-anchor="middle" font-size="10.5" fill="#b42323">DEPENDENCY REMOVED</text>
+
+    <line x1="180" y1="105" x2="216" y2="105" stroke="#0f7b3d" marker-end="url(#ao)"/>
+    <line x1="632" y1="68" x2="700" y2="68" stroke="#0f7b3d" marker-end="url(#ao)"/>
+    <line x1="408" y1="150" x2="700" y2="150" stroke="#dc2626" stroke-dasharray="4 4"/>
+    <circle cx="678" cy="150" r="8" fill="#fff0f0" stroke="#dc2626"/>
+    <text x="678" y="154" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">✕</text>
+  </svg>
+</div>
+
+<!-- 层 3：可交互文件变更树 -->
+<h3>2.2 按模块查看文件变更</h3>
+<div class="toolbar">
+  <div class="filters">
+    <button class="fbtn active" data-filter="all">全部</button>
+    <button class="fbtn" data-filter="add">新增 (+)</button>
+    <button class="fbtn" data-filter="mod">修改 (~)</button>
+    <button class="fbtn" data-filter="ren">重命名 (→)</button>
+    <button class="fbtn" data-filter="del">删除 (-)</button>
+  </div>
+  <div class="toggles">
+    <label><input type="checkbox" id="hide-noise" checked> 隐藏测试/配置</label>
+    <button class="fbtn" id="toggle-all">全部展开</button>
+  </div>
+</div>
+<div class="tree" id="change-tree">
+  <details class="mod" open>
+    <summary>
+      <span><code>workflow-service</code> <span class="pill core">核心重建</span></span>
+      <span class="kpi-nums"><span class="c-add">+12</span><span class="c-mod">~4</span><span class="c-ren">→2</span><span class="c-del">-38</span></span>
+    </summary>
+    <div class="files">
+      <div class="dir">service/stage/</div>
+      <div class="frow" data-type="add" data-cat="core"><span class="b b-add">+</span><span class="fp">StageHandler.kt</span><span>模板契约：WAIT/COMPLETE + cleanup</span></div>
+      <div class="frow" data-type="ren" data-cat="core"><span class="b b-ren">→</span><span class="fp">OldRouter.kt → LessonCommandRouter.kt</span><span>迁入 room 层并加防复活守卫</span></div>
+      <div class="frow" data-type="mod" data-cat="noise"><span class="b b-mod">~</span><span class="fp">pom.xml</span><span>移除 Mongo 依赖（配置）</span></div>
+      <details class="bulk" data-type="del" data-cat="core">
+        <summary><span class="b b-del">-</span><span class="fp del">service/dynamic/** (24 files)</span><span>旧动态引擎，整体被 stage/ 替代</span></summary>
+        <div class="bulk-body">DynamicFlowGraph.kt · ElementDispatcher.kt · ...</div>
+      </details>
+    </div>
+  </details>
+  <details class="mod" data-kind="reused">
+    <summary><span><code>libs/flow-core</code> <span class="pill">零改动复用</span></span><span class="meta">0 diff</span></summary>
+    <div class="files"><span class="meta">原样复用流程引擎与状态存储。</span></div>
+  </details>
+</div>
+
+<!-- 层 4：关键代码 Diff -->
+<h3>2.3 关键代码变更对照</h3>
+<div class="diff">
+  <div class="diff-h"><code>~ web-app/src/main.tsx</code><span class="meta">按 ?demo=1 分包懒加载，隔离旧路由</span></div>
+  <pre class="cd"><span class="dl dl-del">-createRoot(root).render(&lt;App /&gt;);</span><span class="dl dl-add">+const Entry = isDemo ? lazy(() =&gt; import("./demo/DemoApp")) : lazy(() =&gt; import("./App"));</span><span class="dl dl-add">+createRoot(root).render(&lt;Suspense&gt;&lt;Entry /&gt;&lt;/Suspense&gt;);</span></pre>
+</div>
+</main>
+<script>
+(()=>{
+  const tree=document.getElementById("change-tree"),btns=document.querySelectorAll(".fbtn[data-filter]"),
+        noise=document.getElementById("hide-noise"),all=document.getElementById("toggle-all");
+  let f="all",exp=false;
+  const run=()=>tree.querySelectorAll("[data-type]").forEach(el=>{
+    el.classList.toggle("hidden",!((f==="all"||el.dataset.type===f)&&!(noise.checked&&el.dataset.cat==="noise")));
+  });
+  btns.forEach(b=>b.onclick=()=>{btns.forEach(x=>x.classList.remove("active"));b.classList.add("active");f=b.dataset.filter;run();});
+  noise.onchange=run;
+  all.onclick=()=>{exp=!exp;tree.querySelectorAll("details").forEach(d=>d.open=exp);all.textContent=exp?"全部收起":"全部展开";};
+  run();
+})();
+</script>
+</body>
+</html>
