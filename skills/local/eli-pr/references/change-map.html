@@ -3,20 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>eli-pr 参考模板：模块与代码变更（change-map）</title>
+<title>eli-pr 参考模板：复杂度分布、DB/Domain 与代码变更（change-map）</title>
 <!--
-REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
-四层递进，零外部依赖，按 PR 规模裁减（小 PR 可省拓扑图）：
-  1. 变更摘要 KPI + 比例条（核心代码 vs 测试/配置分开计数）
-  2. 模块边界与依赖拓扑 SVG（红虚框删除 / 绿实框新建 / 蓝实框修改 / 灰框零改动复用 + 替代箭头 + 断连 ✕）
-  3. 可交互文件变更树（按 +/~/→/- 筛选、一键隐藏测试/配置、批量删除按目录聚合折叠）
-  4. 关键代码 Diff / 核心契约对照（精选 2–5 处决定行为或抽象边界的片段）
+REFERENCE FOR `eli-pr` → `eli`（第 1 节复杂度分布 + 第 2 节改了什么）
+零外部依赖，按 PR 规模裁减（小 PR 可省拓扑图；无 DB/Domain 变更则明写「无」）：
+  A. 复杂度分布条 + 归因卡片（代码量花在哪些功能块、哪些是连带复杂度/重复造轮子）
+  B. 变更摘要 KPI + 比例条（核心代码 vs 测试/配置分开计数）
+  C. DB DDL 与 Domain / Schema 变更专区（SQL DDL、索引、NoSQL 文档、Redis key、核心领域模型）
+  D. 模块边界与依赖拓扑 SVG（红虚框删除 / 绿实框新建 / 蓝实框修改 / 灰框零改动复用 + 替代箭头 + 断连 ✕）
+  E. 可交互文件变更树（按 +/~/→/- 筛选、一键隐藏测试/配置、批量删除按目录聚合折叠）
+  F. 关键文件入口（标出 2–5 个决定行为或抽象边界的文件名与职责，不贴大段 diff）
 -->
 <style>
   :root{
     --fg:#1f2430;--muted:#6b7280;--line:#d7dce3;--bg:#fff;--soft:#f6f8fa;
     --accent:#2563eb;--accent-soft:#eff4ff;--accent-b:#93c5fd;
     --ok:#0f7b3d;--ok-soft:#ecf8f0;--ok-b:#86efac;
+    --warn:#a15c00;--warn-soft:#fff7e6;--warn-b:#fcd34d;
     --danger:#b42323;--danger-soft:#fff0f0;--danger-b:#fca5a5;
     --violet:#6d3fd1;--violet-soft:#f4efff;--violet-b:#c4b5fd;
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -35,7 +38,20 @@ REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
   .kpi-nums{display:flex;flex-wrap:wrap;gap:12px;font-family:var(--mono);font-weight:700}
   .c-add{color:var(--ok)}.c-mod{color:var(--accent)}.c-ren{color:var(--violet)}.c-del{color:var(--danger)}
   .bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#e5e7eb;gap:2px}
-  .bar-del{background:#dc2626}.bar-add{background:#16a34a}.bar-mod{background:#2563eb}.bar-ren{background:#7c3aed}
+  .bar-del{background:#dc2626}.bar-add{background:#16a34a}.bar-mod{background:#2563eb}.bar-ren{background:#7c3aed}.bar-warn{background:#d97706}
+
+  /* 复杂度分布卡片 */
+  .cx-list{display:grid;gap:8px;margin-top:10px}
+  .cx-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;font-size:13.5px}
+  .cx-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-weight:600}
+  .cx-pct{font-family:var(--mono);font-size:12.5px}
+  .pill.warn{background:var(--warn-soft);border-color:var(--warn-b);color:var(--warn)}
+  .pill.danger{background:var(--danger-soft);border-color:var(--danger-b);color:var(--danger)}
+
+  /* DB DDL & Domain 专区 */
+  table.schema{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+  table.schema th,table.schema td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  table.schema th{background:var(--soft);font-weight:600}
 
   /* 2. 拓扑容器 */
   .box{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;margin:10px 0}
@@ -76,17 +92,52 @@ REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
   .bulk-body{padding:6px 12px;border-top:1px dashed var(--danger-b);background:#fff;font:12px/1.6 var(--mono);color:var(--muted)}
   .hidden{display:none!important}
 
-  /* 4. 关键代码 Diff */
-  .diff{border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow:hidden}
-  .diff-h{padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--line);
-    display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px}
-  pre.cd{margin:0;padding:8px 0;overflow-x:auto;font:12.5px/1.6 var(--mono)}
-  .dl{display:block;padding:0 12px;white-space:pre}
-  .dl-del{background:#ffebe9;color:#82071e}.dl-add{background:#dafbe1;color:#116329}.dl-ctx{color:#4b5563}
+  /* 关键文件入口与步骤列表 */
+  .key-files{list-style:none;margin:10px 0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .key-files li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #f1f3f5;font-size:13px}
+  .key-files li:last-child{border-bottom:none}
+  .hl{background:var(--warn-soft);color:var(--fg);padding:0 4px;border-radius:4px;font-weight:600}
 </style>
 </head>
 <body>
 <main>
+<h2>1. 复杂度分布总览（示例骨架）</h2>
+<div class="kpi">
+  <div class="kpi-top">
+    <strong>代码量主要花在哪几块</strong>
+    <span class="meta">按功能块/机制估算核心代码占比，与第 3 节功能点一一对应</span>
+  </div>
+  <div class="bar">
+    <div class="bar-warn" style="width:40%" title="自建配置中心 ~40%"></div>
+    <div class="bar-del" style="width:35%" title="动态 URL 安全代理 ~35%"></div>
+    <div class="bar-mod" style="width:15%" title="20 个文件手工透传 ~15%"></div>
+    <div class="bar-add" style="width:10%" title="调用日志扩展 ~10%"></div>
+  </div>
+  <div class="cx-list">
+    <div class="cx-item">
+      <div class="cx-head">
+        <span>1. 自建配置中心 <span class="pill warn">重复造轮子风险</span></span>
+        <span class="cx-pct">~40% 代码量</span>
+      </div>
+      <div>事务乐观锁、10 版历史快照、回滚、Diff 与前端表单。若后续迁 Nacos，这部分能力会被整体替换。</div>
+    </div>
+    <div class="cx-item">
+      <div class="cx-head">
+        <span>2. 动态 URL 安全代理层 <span class="pill danger">连带复杂度 · 高风险源</span></span>
+        <span class="cx-pct">~35% 代码量</span>
+      </div>
+      <div>允许页面手填新 URL 逼出了域名白名单、自定义 DNS 防 SSRF、禁重定向与动态连接池，也是本次主要风险的根源。</div>
+    </div>
+    <div class="cx-item">
+      <div class="cx-head">
+        <span>3. 20 个 Agent/State 手工透传快照 <span class="pill mod">改动面分散</span></span>
+        <span class="cx-pct">~15% 改动面</span>
+      </div>
+      <div>为了同一道题中途不换模型，把 <code>intentRoute</code> 复制进 10 个题型的 Agent 和 State。</div>
+    </div>
+  </div>
+</div>
+
 <h2>2. 改了什么（示例骨架）</h2>
 
 <!-- 层 1：KPI + 比例条 -->
@@ -104,8 +155,36 @@ REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
   </div>
 </div>
 
-<!-- 层 2：模块边界拓扑 SVG -->
-<h3>2.1 模块拓扑与边界变化</h3>
+<!-- 层 2：DB DDL & Domain 变更专区（无变更时明写「无」） -->
+<h3>2.1 DB DDL 与 Domain 变更</h3>
+<table class="schema">
+  <thead>
+    <tr><th style="width:16%">类型</th><th style="width:24%">表 / 集合 / 模型</th><th style="width:34%">变更内容</th><th style="width:26%">兼容性与上线注意</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="pill danger">SQL DDL</span></td>
+      <td><code>orders</code>（<code>V20261217__add_route_id.sql</code>）</td>
+      <td>新增可空列 <code>route_id VARCHAR(64)</code> 与二级索引 <code>idx_route_id</code>。</td>
+      <td>向前兼容旧版读写；大表加索引需确认是否走 online DDL。</td>
+    </tr>
+    <tr>
+      <td><span class="pill warn">MongoDB</span></td>
+      <td><code>llm_call_log</code></td>
+      <td>新增字段 <code>intentConfigVersion</code>、<code>intentRuleId</code>、<code>modelAttempts</code>。</td>
+      <td>新增可选字段，无历史数据回填；旧日志读出为 <code>null</code>。</td>
+    </tr>
+    <tr>
+      <td><span class="pill core">Domain 模型</span></td>
+      <td><code>IntentProfile</code> / <code>IntentRule</code> / <code>IntentRoute</code></td>
+      <td>新增 3 个跨模块配置与首轮快照值对象，<code>IntentRoute</code> 随题目 State 持久化。</td>
+      <td>字段变更需保证 State 反序列化兼容进行中的课堂会话。</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- 层 3：模块边界拓扑 SVG -->
+<h3>2.2 模块拓扑与边界变化</h3>
 <div class="box">
   <svg viewBox="0 0 960 220" role="img" aria-label="模块拓扑示例">
     <defs>
@@ -148,8 +227,8 @@ REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
   </svg>
 </div>
 
-<!-- 层 3：可交互文件变更树 -->
-<h3>2.2 按模块查看文件变更</h3>
+<!-- 层 4：可交互文件变更树 -->
+<h3>2.3 按模块查看文件变更</h3>
 <div class="toolbar">
   <div class="filters">
     <button class="fbtn active" data-filter="all">全部</button>
@@ -186,12 +265,12 @@ REFERENCE FOR `eli-pr` → `eli`（模块与代码变更章节）
   </details>
 </div>
 
-<!-- 层 4：关键代码 Diff -->
-<h3>2.3 关键代码变更对照</h3>
-<div class="diff">
-  <div class="diff-h"><code>~ web-app/src/main.tsx</code><span class="meta">按 ?demo=1 分包懒加载，隔离旧路由</span></div>
-  <pre class="cd"><span class="dl dl-del">-createRoot(root).render(&lt;App /&gt;);</span><span class="dl dl-add">+const Entry = isDemo ? lazy(() =&gt; import("./demo/DemoApp")) : lazy(() =&gt; import("./App"));</span><span class="dl dl-add">+createRoot(root).render(&lt;Suspense&gt;&lt;Entry /&gt;&lt;/Suspense&gt;);</span></pre>
-</div>
+<!-- 层 5：关键文件入口 -->
+<h3>2.4 关键文件入口</h3>
+<ul class="key-files">
+  <li><code>web-app/src/main.tsx</code><span>按 <code>?demo=1</code> 懒加载分包，隔离旧路由入口</span></li>
+  <li><code>workflow-service/service/stage/StageHandler.kt</code><span>定义阶段模板契约（<code>WAIT</code> / <code>COMPLETE</code> 与 <code>cleanup</code>）</span></li>
+</ul>
 </main>
 <script>
 (()=>{
