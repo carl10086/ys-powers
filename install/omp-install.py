@@ -57,6 +57,16 @@ def get_skills_target_dir(scope: str, target_dir: Path) -> Path:
     return target_dir
 
 
+def get_rules_target_dirs(scope: str, target_dir: Path) -> list[Path]:
+    """返回需要同步 rules/*.md 的目标目录（同时覆盖 OMP 与 AGY）。"""
+    if scope == "global":
+        return [
+            Path.home() / ".agents" / "rules",
+            Path.home() / ".gemini" / "config" / "rules",
+        ]
+    return [target_dir.parent / ".agents" / "rules"]
+
+
 def unlink_legacy_skills_root(target_dir: Path) -> bool:
     """删除 legacy skills 根链接，但绝不进入链接目标。"""
     skills_root = target_dir / "skills"
@@ -81,6 +91,45 @@ def cleanup_legacy_global_skills(project_root: Path, agent_dir: Path) -> bool:
 
 OMP_SYSTEM_SOURCE = "install/omp_system.md"
 OMP_SYSTEM_TARGET = "APPEND_SYSTEM.md"
+RULES_SOURCE_DIR = "rules"
+
+
+def _sync_rules_to_dir(rule_files: list[Path], rule_dir: Path, *, remove: bool) -> None:
+    if remove:
+        for src in rule_files:
+            target = rule_dir / src.name
+            if target.is_symlink() or target.is_file():
+                target.unlink()
+                print(f"  已移除规则: {target}")
+        return
+
+    rule_dir.mkdir(parents=True, exist_ok=True)
+    for src in rule_files:
+        target = rule_dir / src.name
+        if target.is_symlink():
+            target.unlink()
+        shutil.copy2(src, target)
+        print(f"  已同步规则: {RULES_SOURCE_DIR}/{src.name} → {target}")
+
+
+def sync_rules(project_root: Path, rule_dirs: list[Path], *, remove: bool) -> bool:
+    """同步 repo 的 rules/*.md 到目标规则目录，卸载时只删同名文件。"""
+    source_dir = project_root / RULES_SOURCE_DIR
+    if not source_dir.is_dir():
+        return True
+    rule_files = sorted(
+        p for p in source_dir.glob("*.md") if p.is_file() and not p.name.startswith(".")
+    )
+    if not rule_files:
+        return True
+
+    try:
+        for rule_dir in rule_dirs:
+            _sync_rules_to_dir(rule_files, rule_dir, remove=remove)
+        return True
+    except OSError as error:
+        print(f"✗ 同步 rules 失败: {error}", file=sys.stderr)
+        return False
 
 
 def sync_omp_system(project_root: Path, target_dir: Path, *, remove: bool) -> bool:
@@ -164,9 +213,11 @@ def main() -> int:
         print(f"✗ {error}", file=sys.stderr)
         return 1
     skills_target_dir = get_skills_target_dir(args.scope, target_dir)
+    rules_target_dirs = get_rules_target_dirs(args.scope, target_dir)
     print(f"项目根目录: {project_root}")
     print(f"OMP 配置根目录: {target_dir}")
     print(f"Skills 目标根目录: {skills_target_dir}")
+    print(f"Rules 目标目录: {', '.join(str(d) for d in rules_target_dirs)}")
     print()
 
     if args.action in ("install", "update"):
@@ -210,6 +261,12 @@ def main() -> int:
         success = sync_omp_system(
             project_root,
             target_dir,
+            remove=args.action == "uninstall",
+        )
+    if success:
+        success = sync_rules(
+            project_root,
+            rules_target_dirs,
             remove=args.action == "uninstall",
         )
 

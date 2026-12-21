@@ -57,6 +57,12 @@ class OmpInstallerTest(unittest.TestCase):
                 legacy_named.read_text(encoding="utf-8"),
                 "user OMP skill\n",
             )
+            local_rule = project / ".agents" / "rules" / "code.md"
+            self.assertTrue(local_rule.is_file())
+            self.assertEqual(
+                local_rule.read_text(encoding="utf-8"),
+                (ROOT / "rules" / "code.md").read_text(encoding="utf-8"),
+            )
 
     def test_local_install_replaces_root_symlink_without_touching_claude(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -144,6 +150,38 @@ class OmpInstallerTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(omp_skill.is_symlink())
+            self.assertFalse((project / ".agents" / "rules" / "code.md").exists())
+
+    def test_local_uninstall_removes_synced_rules_and_keeps_custom(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Path(temp_dir) / "project"
+            omp_skill = project / ".omp" / "skills" / "code-review" / "SKILL.md"
+            omp_skill.parent.mkdir(parents=True)
+            omp_skill.write_text("installed\n", encoding="utf-8")
+            synced_rule = project / ".agents" / "rules" / "code.md"
+            custom_rule = project / ".agents" / "rules" / "custom.md"
+            synced_rule.parent.mkdir(parents=True)
+            synced_rule.write_text("synced\n", encoding="utf-8")
+            custom_rule.write_text("keep local\n", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(INSTALLER),
+                    "uninstall",
+                    "local",
+                    "--target",
+                    str(project),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(synced_rule.exists())
+            self.assertEqual(custom_rule.read_text(encoding="utf-8"), "keep local\n")
 
     def test_global_install_uses_shared_agents_and_cleans_legacy_profile(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -211,6 +249,15 @@ class OmpInstallerTest(unittest.TestCase):
             self.assertEqual(rule.read_text(encoding="utf-8"), "user OMP rule\n")
             self.assertEqual(command.read_text(encoding="utf-8"), "user OMP command\n")
             self.assertTrue((agent_dir / "APPEND_SYSTEM.md").is_file())
+            expected_rule = (ROOT / "rules" / "code.md").read_text(encoding="utf-8")
+            self.assertEqual(
+                (home / ".agents" / "rules" / "code.md").read_text(encoding="utf-8"),
+                expected_rule,
+            )
+            self.assertEqual(
+                (home / ".gemini" / "config" / "rules" / "code.md").read_text(encoding="utf-8"),
+                expected_rule,
+            )
 
     def test_global_uninstall_removes_shared_and_legacy_skills(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -249,6 +296,18 @@ class OmpInstallerTest(unittest.TestCase):
                 (ROOT / "install" / "omp_system.md").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
+            shared_rule = home / ".agents" / "rules" / "code.md"
+            shared_custom_rule = home / ".agents" / "rules" / "custom.md"
+            agy_rule = home / ".gemini" / "config" / "rules" / "code.md"
+            agy_custom_rule = home / ".gemini" / "config" / "rules" / "custom.md"
+            for path, content in (
+                (shared_rule, "synced\n"),
+                (shared_custom_rule, "keep custom omp\n"),
+                (agy_rule, "synced\n"),
+                (agy_custom_rule, "keep custom agy\n"),
+            ):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
 
             result = subprocess.run(
                 [sys.executable, str(INSTALLER), "uninstall", "global"],
@@ -265,6 +324,10 @@ class OmpInstallerTest(unittest.TestCase):
             self.assertEqual(shared_only.read_text(encoding="utf-8"), "keep shared\n")
             self.assertEqual(native_only.read_text(encoding="utf-8"), "keep native\n")
             self.assertFalse(append_system.exists())
+            self.assertFalse(shared_rule.exists())
+            self.assertFalse(agy_rule.exists())
+            self.assertEqual(shared_custom_rule.read_text(encoding="utf-8"), "keep custom omp\n")
+            self.assertEqual(agy_custom_rule.read_text(encoding="utf-8"), "keep custom agy\n")
 
     def test_make_local_targets_accept_project_paths_with_spaces(self):
         with tempfile.TemporaryDirectory() as temp_dir:
